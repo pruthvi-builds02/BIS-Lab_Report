@@ -1,0 +1,80 @@
+
+import random
+
+
+jobs = [5, 2, 8, 3, 6]
+n = len(jobs)
+
+POP_SIZE = 10
+GENERATIONS = 50
+MUTATION_RATE = 0.1
+
+def create_schedule():
+    schedule = list(range(n))
+    random.shuffle(schedule)
+    return schedule
+
+
+def fitness(schedule):
+    time = 0
+    total = 0
+
+    for job in schedule:
+        time += jobs[job]
+        total += time
+
+    return total
+
+
+def selection(population):
+    population.sort(key=fitness)
+    return population[:2]
+
+def crossover(p1, p2):
+    point = random.randint(1, n - 1)
+    child = p1[:point]
+
+    for job in p2:
+        if job not in child:
+            child.append(job)
+
+    return child
+
+
+def mutate(schedule):
+    if random.random() < MUTATION_RATE:
+        i, j = random.sample(range(n), 2)
+        schedule[i], schedule[j] = schedule[j], schedule[i]
+
+    return schedule
+
+
+population = [create_schedule() for _ in range(POP_SIZE)]
+
+
+for generation in range(GENERATIONS):
+
+    parents = selection(population)
+    new_population = parents.copy()
+
+    while len(new_population) < POP_SIZE:
+        p1, p2 = random.choices(parents, k=2)
+
+        child = crossover(p1, p2)
+        child = mutate(child)
+
+        new_population.append(child)
+
+    population = new_population
+
+
+best = min(population, key=fitness)
+
+
+print("Job Processing Times:", jobs)
+print("Best Job Schedule:", [j + 1 for j in best])
+print("Minimum Total Completion Time:", fitness(best))
+Job Processing Times: [5, 2, 8, 3, 6]
+Best Job Schedule: [2, 4, 1, 5, 3]
+Minimum Total Completion Time: 57
+ 
