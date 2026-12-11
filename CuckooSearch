@@ -1,0 +1,98 @@
+
+import random
+import math
+import matplotlib.pyplot as plt
+
+
+def solar_power(v):
+    p1 = 80 * math.exp(-((v - 8) / 2) ** 2)
+    p2 = 130 * math.exp(-((v - 17) / 3) ** 2)
+    p3 = 100 * math.exp(-((v - 25) / 2) ** 2)
+
+    return p1 + p2 + p3
+
+
+
+def levy_flight():
+    beta = 1.5
+
+    sigma = (
+        math.gamma(1 + beta) * math.sin(math.pi * beta / 2) /
+        (math.gamma((1 + beta) / 2) * beta *
+         2 ** ((beta - 1) / 2))
+    ) ** (1 / beta)
+
+    u = random.gauss(0, sigma)
+    v = random.gauss(0, 1)
+
+    return u / (abs(v) ** (1 / beta) + 1e-10)
+
+
+
+random.seed(42)
+
+n = 15                 
+iterations = 100       
+pa = 0.25              
+lower = 0
+upper = 30
+alpha = 0.5
+
+
+nests = [random.uniform(lower, upper) for _ in range(n)]
+
+
+best = max(nests, key=solar_power)
+
+
+for _ in range(iterations):
+
+    
+    for i in range(n):
+        new_voltage = nests[i] + alpha * levy_flight()
+
+        
+        new_voltage = max(lower, min(upper, new_voltage))
+
+        
+        j = random.randint(0, n - 1)
+
+        if solar_power(new_voltage) > solar_power(nests[j]):
+            nests[j] = new_voltage
+
+    
+    nests.sort(key=solar_power, reverse=True)
+
+    abandon_count = int(pa * n)
+
+    for i in range(n - abandon_count, n):
+        nests[i] = random.uniform(lower, upper)
+
+   
+    current_best = max(nests, key=solar_power)
+
+    if solar_power(current_best) > solar_power(best):
+        best = current_best
+
+
+print("Optimal Voltage:", round(best, 2), "V")
+print("Maximum Power:", round(solar_power(best), 2), "W")
+
+
+voltages = [i * 0.1 for i in range(301)]
+powers = [solar_power(v) for v in voltages]
+
+plt.plot(voltages, powers, label="Solar Power Curve")
+plt.scatter(best, solar_power(best), color="red",
+            label="Global Maximum Power Point")
+
+plt.xlabel("Voltage (V)")
+plt.ylabel("Power (W)")
+plt.title("Solar MPPT using Cuckoo Search Algorithm")
+plt.legend()
+plt.grid()
+plt.show()
+Optimal Voltage: 17.0 V
+Maximum Power: 130.0 W
+
+ 
