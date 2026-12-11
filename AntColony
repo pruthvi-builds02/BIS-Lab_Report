@@ -1,0 +1,89 @@
+
+import random
+import math
+
+
+locations = [
+    (0, 0),   
+    (2, 3),   
+    (5, 4),  
+    (1, 6),   
+    (7, 2),   
+    (6, 6)    
+]
+
+NUM_VEHICLES = 2
+NUM_ANTS = 10
+ITERATIONS = 50
+
+
+def distance(a, b):
+    return math.sqrt(
+        (locations[a][0] - locations[b][0])**2 +
+        (locations[a][1] - locations[b][1])**2
+    )
+
+
+n = len(locations)
+dist = [[distance(i, j) for j in range(n)] for i in range(n)]
+
+
+pheromone = [[1 for j in range(n)] for i in range(n)]
+
+best_routes = None
+best_distance = float('inf')
+
+
+for iteration in range(ITERATIONS):
+
+    for ant in range(NUM_ANTS):
+
+        customers = list(range(1, n))
+        random.shuffle(customers)
+
+        # Divide customers between vehicles
+        routes = []
+        size = math.ceil(len(customers) / NUM_VEHICLES)
+
+        for i in range(NUM_VEHICLES):
+            route = customers[i * size:(i + 1) * size]
+            if route:
+                routes.append([0] + route + [0])
+
+        
+        total = 0
+
+        for route in routes:
+            for i in range(len(route) - 1):
+                total += dist[route[i]][route[i + 1]]
+
+        
+        if total < best_distance:
+            best_distance = total
+            best_routes = routes
+
+        
+        for route in routes:
+            for i in range(len(route) - 1):
+                a = route[i]
+                b = route[i + 1]
+                pheromone[a][b] += 1 / total
+                pheromone[b][a] += 1 / total
+
+    
+    for i in range(n):
+        for j in range(n):
+            pheromone[i][j] *= 0.5
+
+
+print("Vehicle Routing Solution")
+
+for i, route in enumerate(best_routes):
+    print("Vehicle", i + 1, ":", route)
+
+print("Minimum Total Distance:", round(best_distance, 2))
+Vehicle Routing Solution
+Vehicle 1 : [0, 2, 5, 4, 0]
+Vehicle 2 : [0, 3, 1, 0]
+Minimum Total Distance: 32.89
+ 
