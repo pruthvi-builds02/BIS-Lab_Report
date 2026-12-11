@@ -1,0 +1,263 @@
+
+import numpy as np
+import matplotlib.pyplot as plt
+import multiprocessing as mp
+import time
+
+
+SIZE = 40
+STEPS = 60
+INFECTION_RATE = 0.25
+RECOVERY_RATE = 0.08
+WORKERS = 4
+
+
+SUSCEPTIBLE = 0
+INFECTED = 1
+RECOVERED = 2
+
+
+
+def initialize_grid():
+    grid = np.zeros((SIZE, SIZE), dtype=int)
+
+    
+    grid[19, 19] = INFECTED
+    grid[20, 19] = INFECTED
+    grid[19, 20] = INFECTED
+
+    return grid
+
+
+
+def update_chunk(args):
+
+    grid, start, end, infection_random, recovery_random = args
+
+    padded = np.pad(grid, 1)
+
+    
+    neighbors = (
+        (padded[start:end, 0:-2] == INFECTED) +
+        (padded[start:end, 1:-1] == INFECTED) +
+        (padded[start:end, 2:] == INFECTED) +
+        (padded[start+1:end+1, 0:-2] == INFECTED) +
+        (padded[start+1:end+1, 2:] == INFECTED) +
+        (padded[start+2:end+2, 0:-2] == INFECTED) +
+        (padded[start+2:end+2, 1:-1] == INFECTED) +
+        (padded[start+2:end+2, 2:] == INFECTED)
+    )
+
+    current = grid[start:end].copy()
+    updated = current.copy()
+
+    
+    probability = 1 - (1 - INFECTION_RATE) ** neighbors
+
+   
+    infected_condition = (
+        (current == SUSCEPTIBLE) &
+        (neighbors > 0) &
+        (infection_random[start:end] < probability)
+    )
+
+    updated[infected_condition] = INFECTED
+
+    
+    recovered_condition = (
+        (current == INFECTED) &
+        (recovery_random[start:end] < RECOVERY_RATE)
+    )
+
+    updated[recovered_condition] = RECOVERED
+
+    return start, updated
+
+
+
+def sequential_simulation(grid, random_values):
+
+    history = []
+
+    for infection_random, recovery_random in random_values:
+
+        _, updated = update_chunk((
+            grid, 0, SIZE,
+            infection_random, recovery_random
+        ))
+
+        grid = updated
+        history.append(grid.copy())
+
+    return grid, history
+
+
+
+def parallel_simulation(grid, random_values):
+
+    history = []
+
+    
+    boundaries = np.linspace(
+        0, SIZE, WORKERS + 1, dtype=int
+    )
+
+    chunks = [
+        (boundaries[i], boundaries[i+1])
+        for i in range(WORKERS)
+    ]
+
+    
+    with mp.Pool(WORKERS) as pool:
+
+        for infection_random, recovery_random in random_values:
+
+            tasks = [
+                (
+                    grid, start, end,
+                    infection_random, recovery_random
+                )
+                for start, end in chunks
+            ]
+
+            results = pool.map(update_chunk, tasks)
+
+            updated = np.empty_like(grid)
+
+            for start, section in results:
+                updated[start:start+len(section)] = section
+
+            grid = updated
+            history.append(grid.copy())
+
+    return grid, history
+
+
+
+def calculate_counts(history):
+
+    susceptible = []
+    infected = []
+    recovered = []
+
+    for grid in history:
+        susceptible.append(np.sum(grid == SUSCEPTIBLE))
+        infected.append(np.sum(grid == INFECTED))
+        recovered.append(np.sum(grid == RECOVERED))
+
+    return susceptible, infected, recovered
+
+
+
+if __name__ == "__main__":
+
+    np.random.seed(42)
+
+    
+    initial_grid = initialize_grid()
+
+   
+    random_values = [
+        (
+            np.random.rand(SIZE, SIZE),
+            np.random.rand(SIZE, SIZE)
+        )
+        for _ in range(STEPS)
+    ]
+
+    print("DISEASE SPREAD SIMULATION")
+    print("------------------------")
+    print("Population:", SIZE * SIZE)
+    print("Initial infected individuals: 3")
+    print("Infection rate:", INFECTION_RATE)
+    print("Recovery rate:", RECOVERY_RATE)
+
+    
+    start = time.perf_counter()
+
+    seq_final, seq_history = sequential_simulation(
+        initial_grid.copy(), random_values
+    )
+
+    sequential_time = time.perf_counter() - start
+
+  
+    start = time.perf_counter()
+
+    par_final, par_history = parallel_simulation(
+        initial_grid.copy(), random_values
+    )
+
+    parallel_time = time.perf_counter() - start
+
+   
+    S, I, R = calculate_counts(par_history)
+
+    print("\nFINAL DISEASE STATISTICS")
+    print("------------------------")
+    print("Susceptible:", S[-1])
+    print("Infected:", I[-1])
+    print("Recovered:", R[-1])
+
+    print("\nEXECUTION TIME COMPARISON")
+    print("-------------------------")
+    print("Sequential Time:", round(sequential_time, 5), "seconds")
+    print("Parallel Time:", round(parallel_time, 5), "seconds")
+
+    if parallel_time < sequential_time:
+        print("Parallel processing is faster.")
+    else:
+        print("Sequential processing is faster for this input.")
+
+    
+    from matplotlib.colors import ListedColormap
+
+    cmap = ListedColormap(["lightblue", "red", "green"])
+
+    plt.figure(figsize=(7, 6))
+    plt.imshow(par_final, cmap=cmap, vmin=0, vmax=2)
+    plt.title("Disease Spread - Parallel Cellular Automata")
+    plt.xlabel("Population Grid")
+    plt.ylabel("Population Grid")
+
+    plt.colorbar(
+        ticks=[0, 1, 2],
+        label="0: Susceptible, 1: Infected, 2: Recovered"
+    )
+
+    plt.show()
+
+    
+    plt.figure(figsize=(9, 5))
+
+    plt.plot(S, label="Susceptible")
+    plt.plot(I, label="Infected")
+    plt.plot(R, label="Recovered")
+
+    plt.xlabel("Time Steps")
+    plt.ylabel("Number of Individuals")
+    plt.title("Disease Spread Over Time")
+
+    plt.legend()
+    plt.grid()
+    plt.show()
+
+   
+    plt.figure(figsize=(7, 5))
+
+    plt.bar(
+        ["Sequential", "Parallel"],
+        [sequential_time, parallel_time]
+    )
+
+    plt.ylabel("Execution Time (seconds)")
+    plt.title("Sequential vs Parallel Performance")
+
+    plt.show()
+DISEASE SPREAD SIMULATION
+------------------------
+Population: 1600
+Initial infected individuals: 3
+Infection rate: 0.25
+Recovery rate: 0.08
+ 
